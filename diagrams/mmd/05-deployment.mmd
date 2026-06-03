@@ -1,0 +1,27 @@
+flowchart LR
+    subgraph Build["Multi-Stage Docker Build"]
+        S1["Stage 1: Node 20\nnpm run build\n→ /out/ (Next.js static)"]
+        S2["Stage 2: Python 3.12\npip install llmservice\npip install llmmcp"]
+        S3["Final Image\n/app/static  ← Next.js out\n/app/llmservice\n/app/llmmcp\nCMD: uvicorn app.main:app\n      --host 0.0.0.0 --port 8000"]
+        S1 --> S3
+        S2 --> S3
+    end
+
+    subgraph Runtime["Runtime (port 8000)"]
+        PORT["Port 8000"]
+        FASTAPI["FastAPI process\n├── /api/* → backend logic\n└── /* → static Next.js files"]
+        PORT --> FASTAPI
+    end
+
+    subgraph Ext["External Services"]
+        MONGO2[("MongoDB\nAtlas or self-hosted")]
+        QDRANT2[("Qdrant Cloud\nor local Chroma")]
+        OR["OpenRouter / OpenAI\nChat Completions"]
+        GM["Gmail SMTP\nPassword Reset"]
+    end
+
+    S3 --> Runtime
+    FASTAPI <--> MONGO2
+    FASTAPI <--> QDRANT2
+    FASTAPI --> OR
+    FASTAPI --> GM

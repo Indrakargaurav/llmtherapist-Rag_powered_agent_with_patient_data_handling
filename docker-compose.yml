@@ -1,0 +1,46 @@
+version: "3.9"
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: llm-therapist-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: llm_therapist
+    volumes:
+      - mongo_data:/data/db
+
+  llmservice:
+    build:
+      context: ./llmservice
+    container_name: llm-therapist-llmservice
+    restart: unless-stopped
+    env_file:
+      - ./llmservice/.env
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB_NAME: llm_therapist
+      # TODO: Set a real OpenAI-compatible endpoint and API key in deployment
+      OPENAI_API_KEY: "CHANGE_ME"
+    depends_on:
+      - mongo
+    ports:
+      - "8000:8000"
+
+  # TODO (Phase 3): enable MCP-based architecture
+  # llmmcp-mongo:
+  #   build:
+  #     context: ./llmmcp/mongo-mcp
+  #   depends_on:
+  #     - mongo
+  #
+  # llmmcp-rag:
+  #   build:
+  #     context: ./llmmcp/rag-mcp
+
+volumes:
+  mongo_data:
+    driver: local
+

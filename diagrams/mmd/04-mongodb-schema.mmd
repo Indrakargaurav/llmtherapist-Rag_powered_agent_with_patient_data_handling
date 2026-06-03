@@ -1,0 +1,48 @@
+erDiagram
+    USERS {
+        string email PK
+        string name
+        string password_hash
+        string patient_id FK
+        string reset_token
+        datetime reset_code_expires
+    }
+    PATIENTS {
+        string patient_id PK
+        object demographics
+        array conditions
+    }
+    VITALS {
+        string patient_id FK
+        datetime timestamp
+        string blood_pressure
+        int heart_rate
+        float spo2
+        float temperature
+    }
+    PATIENT_DOCUMENTS {
+        string document_id PK
+        string patient_id FK
+        string filename
+        string content_type
+        binary content_encrypted
+        datetime uploaded_at
+    }
+    CHAT_SESSIONS {
+        string session_id PK
+        string patient_id FK
+        string title
+        array messages
+        datetime created_at
+        datetime updated_at
+    }
+    RAG_INGESTED_FILES {
+        string file_key PK
+        string filename
+        datetime ingested_at
+    }
+
+    USERS ||--|| PATIENTS : "has patient_id"
+    PATIENTS ||--o{ VITALS : "has vitals"
+    PATIENTS ||--o{ PATIENT_DOCUMENTS : "has documents"
+    PATIENTS ||--o{ CHAT_SESSIONS : "has sessions"

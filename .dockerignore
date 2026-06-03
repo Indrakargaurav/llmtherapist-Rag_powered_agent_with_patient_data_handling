@@ -1,0 +1,10 @@
+llmapp/node_modules
+llmapp/.next
+llmapp/out
+llmservice/__pycache__
+llmservice/.env
+llmmcp/__pycache__
+.git
+*.md
+.env
+.env.*

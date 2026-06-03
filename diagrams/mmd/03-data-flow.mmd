@@ -1,0 +1,49 @@
+sequenceDiagram
+    actor User
+    participant FE as Frontend (Next.js)
+    participant API as FastAPI
+    participant DB as MongoDB
+    participant WF as LangGraph Workflow
+    participant MCP as llmmcp Tools
+    participant VS as Qdrant / Chroma
+    participant LLM as OpenRouter / OpenAI
+
+    Note over User,LLM: Authentication
+    User->>FE: Email + password
+    FE->>API: POST /auth/login
+    API->>DB: Lookup user, verify bcrypt
+    DB-->>API: User record + patient_id
+    API-->>FE: JWT (7-day) + name + patient_id
+    FE->>FE: Store JWT in localStorage
+
+    Note over User,LLM: Chat Request
+    User->>FE: Message + optional files
+    FE->>API: POST /chat {user_query, patient_id, attachments?, history?}
+    API->>API: Validate Bearer JWT
+    API->>WF: run_workflow(GraphState)
+
+    WF->>LLM: Master Agent — route query
+    LLM-->>WF: needs_patient_data, needs_rag, intent
+
+    alt needs_patient_data
+        WF->>MCP: get_patient_summary(patient_id)
+        MCP->>DB: Query patients + vitals
+        DB-->>MCP: Encrypted records
+        MCP->>MCP: Fernet decrypt
+        MCP-->>WF: patient_data + vitals
+    end
+
+    alt needs_rag
+        WF->>MCP: semantic_search_kb(query, k=5)
+        MCP->>MCP: Embed with all-MiniLM-L6-v2 (local)
+        MCP->>VS: Vector similarity search
+        VS-->>MCP: Top-5 chunks + scores
+        MCP-->>WF: rag_context
+    end
+
+    WF->>LLM: Response Generator — chat completion
+    LLM-->>WF: Generated answer
+    WF-->>API: final_answer + metadata
+    API->>DB: Persist to chat_sessions
+    API-->>FE: ChatResponse {answer, sources, intent, safety_flags}
+    FE-->>User: Display answer + collapsible Sources

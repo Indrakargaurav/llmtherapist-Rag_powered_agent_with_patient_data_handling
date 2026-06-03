@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find c:UsersgauravDownloadsllm-therapist \\\\\\(-name *.pyc -o -name *.pyo -o -name *.egg-info -o -name __pycache__ \\\\\\) -type f -o -type d)"
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+flowchart TD
+    START(["POST /chat\nuser_query · patient_id · attachments? · history?"])
+    START --> MA
+
+    MA["① MASTER AGENT\n─────────────────────────\nLLM routing call → intent label\nFallback: keyword heuristics\nSuicidal ideation keyword scan\n─────────────────────────\nOUT: needs_patient_data · needs_rag · intent · safety_flags"]
+
+    MA -->|"suicidal_ideation = True"| CRISIS
+    CRISIS["🚨 CRISIS OVERRIDE\nReturn hardcoded hotlines\nIndia · US · UK · AU · CA\nLLM is never called"]
+    CRISIS --> END_C(["Response returned immediately"])
+
+    MA -->|"Route decision"| COND{{"Routing\nCondition"}}
+
+    COND -->|"both"| MN
+    COND -->|"patient only"| MN2
+    COND -->|"rag only"| RN2
+    COND -->|"neither"| RG
+
+    MN["② MONGO NODE\n─────────────────────\nget_patient_summary()\nget_recent_vitals(window=24h)\nget_patient_document_contents()\n  PDF → PyMuPDF → PNG images\n  DOCX → paragraph text\n  Audio/Video → Whisper transcript\n─────────────────────\nOUT: patient_data"]
+    MN --> RN
+
+    RN["③ RAG NODE\n──────────────────────\nAugment query with patient context\nsemantic_search_kb(query, k=5)\nall-MiniLM-L6-v2 (local, 384-dim)\nQdrant / Chroma vector search\n──────────────────────\nOUT: rag_context (id · text · score)"]
+    RN --> RG
+
+    MN2["② MONGO NODE\n(patient data only)"] --> RG
+    RN2["③ RAG NODE\n(knowledge only)"] --> RG
+
+    RG["④ RESPONSE GENERATOR\n────────────────────────────\nBuild system prompt + safety rules\nInject patient_data block\nInject rag_context snippets\nInject conversation history\nInline base64 images (vision model)\nCall OpenRouter / OpenAI completions\n────────────────────────────\nOUT: final_answer"]
+
+    RG --> END(["ChatResponse\nanswer · patient_data · retrieved_snippets\nintent · safety_flags · session_id"])

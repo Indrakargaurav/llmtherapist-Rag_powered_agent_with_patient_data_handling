@@ -1,0 +1,63 @@
+flowchart TB
+    subgraph Client["Browser  —  llmapp  (Next.js 14)"]
+        UI["Chat UI · /login · /signup · /forgot-password\nJWT in localStorage · File attachments (base64)"]
+    end
+
+    subgraph Container["Single Docker Container"]
+
+        subgraph API["FastAPI Backend  —  llmservice"]
+            R_AUTH["/auth/*  Signup · Login · Forgot/Reset · /me"]
+            R_CHAT["/chat  — Main workflow entry"]
+            R_DOCS["/documents/*  Encrypted file upload/download"]
+            R_SESS["/chat/sessions  Conversation history"]
+            R_ADM["/admin/*  RAG knowledge-base upload"]
+        end
+
+        subgraph Workflow["LangGraph Tri-Agent Workflow"]
+            MA["① Master Agent\nClassify intent\nSet needs_patient_data / needs_rag\nDetect suicidal ideation"]
+            MN["② Mongo Node\nFetch patient summary + vitals\nExtract docs (PDF → image, DOCX → text, audio → Whisper)"]
+            RN["③ RAG Node\nEmbed augmented query\nVector search  k=5"]
+            RG["④ Response Generator\nBuild context window\nCall LLM (vision-capable)\nApply safety overrides"]
+
+            MA -->|"both"| MN
+            MN -->|"mongo+rag"| RN
+            RN --> RG
+            MA -->|"patient only"| MN
+            MN -->|"mongo only"| RG
+            MA -->|"rag only"| RN
+            MA -->|"neither"| RG
+        end
+
+        subgraph MCP["llmmcp  —  In-Process Tools"]
+            PT["patient_tools.py\nget_patient_summary()\nget_recent_vitals()\nget_patient_document_contents()"]
+            KT["knowledge_tools.py\nsemantic_search_kb()\nget_document_by_id()"]
+            CU["crypto_utils.py\nFernet decrypt on read"]
+        end
+
+        R_CHAT --> Workflow
+        MN --> PT
+        RN --> KT
+        PT --> CU
+    end
+
+    subgraph External["External Services"]
+        MONGO[("MongoDB\nusers · patients · vitals\nchat_sessions · patient_documents")]
+        VS[("Qdrant / Chroma\nmedical_kb  384-dim")]
+        LLM["OpenRouter / OpenAI\nqwen-2.5-72b-instruct\nChat Completions"]
+        SMTP["SMTP / Gmail\nPassword reset emails"]
+        EMB["Sentence Transformers (local)\nall-MiniLM-L6-v2  384-dim"]
+        WHISPER["Whisper (local)\nAudio/Video transcription"]
+    end
+
+    Client <-->|"HTTP/REST   Bearer JWT"| API
+    R_AUTH <--> MONGO
+    R_AUTH --> SMTP
+    R_DOCS <--> MONGO
+    R_SESS <--> MONGO
+    R_ADM --> VS
+    PT <--> MONGO
+    KT <--> VS
+    KT --> EMB
+    MA -.->|"LLM routing (primary)\nKeyword heuristic (fallback)"| LLM
+    RG --> LLM
+    PT --> WHISPER
